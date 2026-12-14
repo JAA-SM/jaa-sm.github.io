@@ -38,6 +38,8 @@ jobs:
         env:
           VITE_APP_USER: ${{ secrets.VITE_APP_USER }}
           VITE_APP_PASS: ${{ secrets.VITE_APP_PASS }}
+          VITE_READER_USER: ${{ secrets.VITE_READER_USER }}
+          VITE_READER_PASS: ${{ secrets.VITE_READER_PASS }}
           VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
           VITE_DATA_PROVIDER: ${{ secrets.VITE_DATA_PROVIDER || 'sheets' }}
           VITE_SHEETS_WEBHOOK_URL: ${{ secrets.VITE_SHEETS_WEBHOOK_URL }}

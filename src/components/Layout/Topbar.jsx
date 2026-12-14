@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Database,
+  Eye,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -33,6 +34,7 @@ export default function Topbar() {
     activeModule,
     setMobileMenuOpen,
     user,
+    isReader,
     logout,
     syncStatus,
     triggerManualSync,
@@ -63,35 +65,54 @@ export default function Topbar() {
         </div>
       </div>
 
-      {/* Right: Sync Status + Theme Toggle + User + Logout */}
+      {/* Right: Role Badge + Sync Status + Theme Toggle + User + Logout */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Badge visible de Modo Lectura */}
+        {isReader && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/35">
+            <Eye className="w-3.5 h-3.5" />
+            <span>Modo Lectura</span>
+          </span>
+        )}
+
         {/* Sync badge */}
         <div className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 rounded-xl p-1">
-          <button
-            onClick={() => setSyncModalOpen(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            title="Configurar Google Sheets / Supabase"
-          >
-            {syncStatus.state === 'syncing' ? (
-              <RefreshCw className="w-3.5 h-3.5 text-cyan-500 animate-spin" />
-            ) : syncStatus.state === 'error' ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-            ) : (
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            )}
-            <span className="capitalize">
-              {syncStatus.provider === 'local' ? 'Local Sync' : syncStatus.provider}
-            </span>
-          </button>
+          {!isReader ? (
+            <button
+              onClick={() => setSyncModalOpen(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Configurar Google Sheets / Supabase"
+            >
+              {syncStatus.state === 'syncing' ? (
+                <RefreshCw className="w-3.5 h-3.5 text-cyan-500 animate-spin" />
+              ) : syncStatus.state === 'error' ? (
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              )}
+              <span className="capitalize">
+                {syncStatus.provider === 'local' ? 'Local Sync' : syncStatus.provider}
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+              {syncStatus.state === 'syncing' ? (
+                <RefreshCw className="w-3.5 h-3.5 text-cyan-500 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              )}
+              <span>Consulta</span>
+            </div>
+          )}
           <button
             onClick={() =>
-              syncStatus.provider === 'sheets'
+              isReader || syncStatus.provider === 'sheets'
                 ? pullFromCloud({ silent: false })
                 : triggerManualSync()
             }
             className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
             title={
-              syncStatus.provider === 'sheets'
+              isReader || syncStatus.provider === 'sheets'
                 ? 'Actualizar datos desde Google Sheets'
                 : 'Sincronizar ahora'
             }
@@ -100,14 +121,16 @@ export default function Topbar() {
           </button>
         </div>
 
-        {/* Mobile sync icon */}
-        <button
-          onClick={() => setSyncModalOpen(true)}
-          className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 text-cyan-500"
-          title="Sincronización"
-        >
-          <Database className="w-4 h-4" />
-        </button>
+        {/* Mobile sync icon (solo admin) */}
+        {!isReader && (
+          <button
+            onClick={() => setSyncModalOpen(true)}
+            className="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 text-cyan-500"
+            title="Sincronización"
+          >
+            <Database className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Theme Switcher */}
         <button

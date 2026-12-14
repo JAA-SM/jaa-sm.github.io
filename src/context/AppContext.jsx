@@ -18,13 +18,20 @@ const AUTH_STORAGE_KEY = 'amiano_auth_session_v1';
 const CONFIGURED_USER = (import.meta.env.VITE_APP_USER || 'admin').trim();
 const CONFIGURED_PASS = (import.meta.env.VITE_APP_PASS || 'amiano2026').trim();
 
+// Segundo perfil: Usuario Lector / Solo consulta
+const CONFIGURED_READER_USER = (import.meta.env.VITE_READER_USER || 'lector').trim();
+const CONFIGURED_READER_PASS = (import.meta.env.VITE_READER_PASS || 'consulta2026').trim();
+
 function readPersistedSession() {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && parsed.authenticated && parsed.username) {
-      return parsed;
+      return {
+        ...parsed,
+        role: parsed.role === 'lector' ? 'lector' : 'admin',
+      };
     }
     return null;
   } catch {
@@ -54,6 +61,9 @@ export function AppProvider({ children }) {
   // Strict Authentication State (persisted in localStorage, required before any view)
   const [session, setSession] = useState(() => readPersistedSession());
   const isAuthenticated = Boolean(session?.authenticated);
+  const userRole = session?.role === 'lector' ? 'lector' : 'admin';
+  const isReader = isAuthenticated && userRole === 'lector';
+  const isAdmin = isAuthenticated && userRole === 'admin';
 
   const user = useMemo(() => {
     const username = session?.username || CONFIGURED_USER;
@@ -66,10 +76,11 @@ export function AppProvider({ children }) {
       .slice(0, 2);
     return {
       name: username,
-      role: 'Operador Autorizado',
+      role: userRole === 'lector' ? 'Solo Consulta' : 'Administrador',
+      roleCode: userRole,
       initials: initials || 'MA',
     };
-  }, [session]);
+  }, [session, userRole]);
 
   const login = useCallback((usernameInput, passwordInput) => {
     const u = String(usernameInput || '').trim();
@@ -79,11 +90,29 @@ export function AppProvider({ children }) {
       const nextSession = {
         authenticated: true,
         username: u,
+        role: 'admin',
         loggedInAt: new Date().toISOString(),
       };
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextSession));
       setSession(nextSession);
-      return { ok: true };
+      return { ok: true, role: 'admin' };
+    }
+
+    if (
+      CONFIGURED_READER_USER &&
+      CONFIGURED_READER_PASS &&
+      u.toLowerCase() === CONFIGURED_READER_USER.toLowerCase() &&
+      p === CONFIGURED_READER_PASS
+    ) {
+      const nextSession = {
+        authenticated: true,
+        username: u,
+        role: 'lector',
+        loggedInAt: new Date().toISOString(),
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextSession));
+      setSession(nextSession);
+      return { ok: true, role: 'lector' };
     }
 
     return {
@@ -104,15 +133,20 @@ export function AppProvider({ children }) {
     state: 'idle',
     provider: getSyncConfig().provider,
     lastSyncedAt: null,
+    error: null,
   });
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   // Domain State — Starts 100% CLEAN (zero mock data)
   const [data, setData] = useState(buildEmptyAppState);
-  const hydratedRef = useRef(false);
+  const dataRef = useRef(data);
   const syncTimerRef = useRef(null);
   const hasPendingPushRef = useRef(false);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const pushToast = useCallback((message, type = 'success') => {
     const id = uid('toast');
@@ -141,59 +175,95 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!isAuthenticated) return;
     let active = true;
-    loadAllData().then(({ data: loaded, source }) => {
+    const cfg = getSyncConfig();
+    if (cfg.provider !== 'local') {
+      setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider, error: null }));
+    }
+    loadAllData().then(({ data: loaded, source, ok, error }) => {
       if (!active) return;
-      if (loaded && Array.isArray(loaded.selcoOrders) && Array.isArray(loaded.inventory)) {
-        setData((prev) => ({ ...prev, ...loaded }));
+      // Si el usuario ya hizo un cambio antes de terminar la carga inicial, no pisarlo
+      if (!hasPendingPushRef.current && loaded && Array.isArray(loaded.selcoOrders) && Array.isArray(loaded.inventory)) {
+        dataRef.current = loaded;
+        setData(loaded);
       }
-      hydratedRef.current = true;
-      setSyncStatus({
-        state: 'synced',
-        provider: source === 'empty' ? getSyncConfig().provider : source,
-        lastSyncedAt: new Date().toISOString(),
-      });
+      if (ok === false && error) {
+        setSyncStatus({
+          state: 'error',
+          provider: cfg.provider,
+          lastSyncedAt: null,
+          error,
+        });
+        pushToast(`Error al conectar con Google Sheets: ${error}`, 'warning');
+      } else {
+        setSyncStatus({
+          state: 'synced',
+          provider: source === 'empty' ? cfg.provider : source,
+          lastSyncedAt: new Date().toISOString(),
+          error: null,
+        });
+      }
     });
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, pushToast]);
 
-  // Persist helper whenever domain data mutates (local inmediato + envío con debounce 700ms a la nube)
+  // Persist helper whenever domain data mutates (sin side-effects dentro del updater de React)
   const commitData = useCallback(
     (updater, meta = { entity: 'all', action: 'update' }) => {
-      setData((prev) => {
-        const next = typeof updater === 'function' ? updater(prev) : updater;
-        if (hydratedRef.current) {
-          saveLocalSnapshot(next);
-          const cfg = getSyncConfig();
+      // Bloqueo estricto para rol lector (solo consulta)
+      if (userRole === 'lector') {
+        pushToast('Tu usuario está en Modo Lectura y no puede modificar datos.', 'warning');
+        return;
+      }
 
-          if (cfg.provider === 'local') {
+      const prev = dataRef.current;
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      dataRef.current = next;
+      setData(next);
+      saveLocalSnapshot(next);
+
+      const cfg = getSyncConfig();
+      if (cfg.provider === 'local') {
+        setSyncStatus({
+          state: 'synced',
+          provider: 'local',
+          lastSyncedAt: new Date().toISOString(),
+          error: null,
+        });
+        return;
+      }
+
+      hasPendingPushRef.current = true;
+      setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider, error: null }));
+
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = setTimeout(() => {
+        const snapshotToSend = dataRef.current;
+        syncStateSnapshot(snapshotToSend, meta).then((res) => {
+          hasPendingPushRef.current = false;
+          if (res.ok) {
             setSyncStatus({
               state: 'synced',
-              provider: 'local',
-              lastSyncedAt: new Date().toISOString(),
+              provider: res.provider,
+              lastSyncedAt: res.syncedAt || new Date().toISOString(),
+              error: null,
             });
           } else {
-            hasPendingPushRef.current = true;
-            setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider }));
-
-            if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-            syncTimerRef.current = setTimeout(() => {
-              syncStateSnapshot(next, meta).then((res) => {
-                hasPendingPushRef.current = false;
-                setSyncStatus({
-                  state: res.ok ? 'synced' : 'error',
-                  provider: res.provider,
-                  lastSyncedAt: res.syncedAt || new Date().toISOString(),
-                });
-              });
-            }, 700);
+            const errMsg =
+              res.error || 'No se pudieron guardar los cambios en Google Sheets.';
+            setSyncStatus({
+              state: 'error',
+              provider: res.provider,
+              lastSyncedAt: null,
+              error: errMsg,
+            });
+            pushToast(`Error guardando en Google Sheets: ${errMsg}`, 'warning');
           }
-        }
-        return next;
-      });
+        });
+      }, 650);
     },
-    []
+    [pushToast, userRole]
   );
 
   // Recargar datos desde Google Sheets / Supabase (multi-dispositivo)
@@ -206,25 +276,33 @@ export function AppProvider({ children }) {
       }
       if (hasPendingPushRef.current) return false;
 
-      setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider }));
-      const { data: loaded, source } = await loadAllData(cfg);
-      if (loaded && Array.isArray(loaded.selcoOrders) && Array.isArray(loaded.inventory)) {
-        setData((prev) => ({ ...prev, ...loaded }));
+      setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider, error: null }));
+      const { data: loaded, source, ok, error } = await loadAllData(cfg);
+      if (ok && source === cfg.provider && loaded && Array.isArray(loaded.selcoOrders) && Array.isArray(loaded.inventory)) {
+        dataRef.current = loaded;
+        setData(loaded);
         setSyncStatus({
-          state: source === cfg.provider ? 'synced' : 'error',
-          provider: source === 'empty' ? cfg.provider : source,
+          state: 'synced',
+          provider: source,
           lastSyncedAt: new Date().toISOString(),
+          error: null,
         });
         if (!silent) {
-          if (source === cfg.provider) {
-            pushToast(`Datos actualizados desde ${cfg.provider === 'sheets' ? 'Google Sheets' : 'Supabase'}.`, 'success');
-          } else {
-            pushToast('No se pudo leer desde la nube; se muestran los datos locales.', 'warning');
-          }
+          pushToast(`Datos actualizados desde ${cfg.provider === 'sheets' ? 'Google Sheets' : 'Supabase'}.`, 'success');
         }
-        return source === cfg.provider;
+        return true;
       }
-      setSyncStatus((s) => ({ ...s, state: 'synced', provider: cfg.provider }));
+
+      const errMsg = error || 'No se pudo leer desde Google Sheets.';
+      setSyncStatus({
+        state: 'error',
+        provider: cfg.provider,
+        lastSyncedAt: null,
+        error: errMsg,
+      });
+      if (!silent) {
+        pushToast(`Error al leer Google Sheets: ${errMsg}`, 'warning');
+      }
       return false;
     },
     [pushToast]
@@ -839,7 +917,7 @@ export function AppProvider({ children }) {
   );
 
   // =========================================================================
-  // MÓDULO 3: CONTROL DE INVENTARIO (12 RUBROS)
+  // MÓDULO 3: CONTROL DE INVENTARIO (12 RUBROS + FECHA DE ÚLTIMO CONTROL)
   // =========================================================================
   const toggleInventoryItem = useCallback(
     (rubroId, itemId) => {
@@ -853,11 +931,15 @@ export function AppProvider({ children }) {
               ? rubro
               : {
                   ...rubro,
-                  items: rubro.items.map((item) =>
-                    item.id === itemId
-                      ? { ...item, contabilizado: !item.contabilizado }
-                      : item
-                  ),
+                  items: rubro.items.map((item) => {
+                    if (item.id !== itemId) return item;
+                    const nextChecked = !item.contabilizado;
+                    return {
+                      ...item,
+                      contabilizado: nextChecked,
+                      lastCheckedAt: nextChecked ? now : null,
+                    };
+                  }),
                 }
           ),
         }),
@@ -881,7 +963,13 @@ export function AppProvider({ children }) {
               : {
                   ...rubro,
                   items: rubro.items.map((item) =>
-                    item.id === itemId ? { ...item, cantidad: parsed } : item
+                    item.id === itemId
+                      ? {
+                          ...item,
+                          cantidad: parsed,
+                          lastCheckedAt: item.contabilizado ? now : item.lastCheckedAt || null,
+                        }
+                      : item
                   ),
                 }
           ),
@@ -895,6 +983,7 @@ export function AppProvider({ children }) {
   const addInventoryItem = useCallback(
     (rubroId, newItem) => {
       const now = new Date().toISOString();
+      const isCounted = Boolean(newItem.contabilizado);
       commitData(
         (prev) => ({
           ...prev,
@@ -915,7 +1004,8 @@ export function AppProvider({ children }) {
                         rubro.sistemaDefault ||
                         rubro.items[0]?.sistema ||
                         'CONTROL',
-                      contabilizado: Boolean(newItem.contabilizado),
+                      contabilizado: isCounted,
+                      lastCheckedAt: isCounted ? now : null,
                     },
                     ...rubro.items,
                   ],
@@ -934,6 +1024,7 @@ export function AppProvider({ children }) {
   // =========================================================================
   const updateSyncConfiguration = useCallback(
     (newCfg) => {
+      if (userRole === 'lector') return;
       const saved = saveSyncConfig(newCfg);
       setSyncConfig(saved);
       setSyncStatus((s) => ({ ...s, provider: saved.provider }));
@@ -942,31 +1033,50 @@ export function AppProvider({ children }) {
         'success'
       );
     },
-    [pushToast]
+    [pushToast, userRole]
   );
 
   const triggerManualSync = useCallback(async () => {
-    setSyncStatus((s) => ({ ...s, state: 'syncing' }));
-    const res = await syncStateSnapshot(data, { entity: 'all', action: 'manual_sync' });
-    setSyncStatus({
-      state: res.ok ? 'synced' : 'error',
-      provider: res.provider,
-      lastSyncedAt: res.syncedAt || new Date().toISOString(),
-    });
-    if (res.ok) {
-      pushToast(`Datos sincronizados (${res.provider.toUpperCase()}).`, 'success');
-    } else {
-      pushToast(`No se pudo conectar a ${res.provider}: guardado localmente.`, 'warning');
+    if (userRole === 'lector') {
+      await pullFromCloud({ silent: false });
+      return;
     }
-  }, [data, pushToast]);
+    const cfg = getSyncConfig();
+    setSyncStatus((s) => ({ ...s, state: 'syncing', provider: cfg.provider, error: null }));
+    const res = await syncStateSnapshot(dataRef.current, { entity: 'all', action: 'manual_sync' });
+    if (res.ok) {
+      setSyncStatus({
+        state: 'synced',
+        provider: res.provider,
+        lastSyncedAt: res.syncedAt || new Date().toISOString(),
+        error: null,
+      });
+      pushToast(`Datos guardados correctamente en ${res.provider === 'sheets' ? 'Google Sheets' : res.provider.toUpperCase()}.`, 'success');
+    } else {
+      const errMsg = res.error || 'Error desconocido al guardar en la nube.';
+      setSyncStatus({
+        state: 'error',
+        provider: res.provider,
+        lastSyncedAt: null,
+        error: errMsg,
+      });
+      pushToast(`Error al guardar en Google Sheets: ${errMsg}`, 'warning');
+    }
+  }, [pushToast, userRole, pullFromCloud]);
+
+  const dismissSyncError = useCallback(() => {
+    setSyncStatus((s) => ({ ...s, error: null }));
+  }, []);
 
   const clearAllData = useCallback(() => {
+    if (userRole === 'lector') return;
     clearLocalCache();
     const empty = buildEmptyAppState();
+    dataRef.current = empty;
     setData(empty);
     syncStateSnapshot(empty, { entity: 'all', action: 'clear_all' });
     pushToast('Todos los registros locales fueron vaciados.', 'info');
-  }, [pushToast]);
+  }, [pushToast, userRole]);
 
   const globalBadges = useMemo(() => {
     const pendingSelco =
@@ -993,6 +1103,9 @@ export function AppProvider({ children }) {
     mobileMenuOpen,
     setMobileMenuOpen,
     user,
+    userRole,
+    isReader,
+    isAdmin,
     isAuthenticated,
     login,
     logout,
@@ -1003,6 +1116,7 @@ export function AppProvider({ children }) {
     setSyncModalOpen,
     triggerManualSync,
     pullFromCloud,
+    dismissSyncError,
     clearAllData,
     toasts,
     pushToast,

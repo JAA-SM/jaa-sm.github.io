@@ -9,9 +9,14 @@ import {
   Boxes,
   Plus,
   X,
+  CalendarClock,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { formatDecimal, formatTimeAgo } from '../../utils/formatters';
+import {
+  formatDecimal,
+  formatTimeAgo,
+  formatControlTimestamp,
+} from '../../utils/formatters';
 import CatalogAutocomplete from '../Common/CatalogAutocomplete';
 
 const MILESTONES = [6, 18, 30, 50, 75, 100];
@@ -20,6 +25,7 @@ export default function InventoryModule() {
   const {
     inventory,
     inventoryLastUpdated,
+    isReader,
     toggleInventoryItem,
     updateInventoryQty,
     addInventoryItem,
@@ -75,7 +81,7 @@ export default function InventoryModule() {
 
   const handleCreateItem = (e) => {
     e.preventDefault();
-    if (!activeRubro || !newItem.codigo.trim() || !newItem.producto.trim()) return;
+    if (isReader || !activeRubro || !newItem.codigo.trim() || !newItem.producto.trim()) return;
     addInventoryItem(activeRubro.id, newItem);
     setNewItem({ codigo: '', producto: '', cantidad: '0', contabilizado: false });
     setShowAddForm(false);
@@ -92,7 +98,7 @@ export default function InventoryModule() {
           <div className="lg:col-span-5 space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Progreso Global de Inventario
+              Progreso Global de Inventario (% del Total)
             </div>
             <div className="flex items-baseline gap-3">
               <span className="text-5xl sm:text-6xl font-black tracking-tight bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent tabular-nums">
@@ -157,7 +163,6 @@ export default function InventoryModule() {
               className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-500 shadow-[0_0_16px_rgba(16,185,129,0.45)]"
               style={{ width: `${Math.min(100, globalStats.pct)}%` }}
             />
-            {/* Milestone vertical markers */}
             {MILESTONES.filter((m) => m < 100).map((m) => (
               <div
                 key={m}
@@ -199,12 +204,14 @@ export default function InventoryModule() {
       {/* ================================================================= */}
       {!activeRubro ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               Avance por Rubro (12 Rubros)
             </h2>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Hacé clic en cualquier tarjeta para cargar o tildar ítems en vivo
+              {isReader
+                ? 'Hacé clic en cualquier rubro para consultar el listado de ítems y fechas de control'
+                : 'Hacé clic en cualquier tarjeta para cargar o tildar ítems en vivo'}
             </span>
           </div>
 
@@ -214,6 +221,14 @@ export default function InventoryModule() {
               const counted = rubro.items.filter((i) => i.contabilizado).length;
               const pct = total > 0 ? (counted / total) * 100 : 0;
               const isComplete = total > 0 && counted === total;
+
+              // Última fecha de control dentro del rubro
+              const latestControlIso = rubro.items.reduce((latest, it) => {
+                if (!it.lastCheckedAt) return latest;
+                if (!latest || it.lastCheckedAt > latest) return it.lastCheckedAt;
+                return latest;
+              }, null);
+              const latestFormatted = formatControlTimestamp(latestControlIso);
 
               return (
                 <button
@@ -259,6 +274,15 @@ export default function InventoryModule() {
                         }`}
                         style={{ width: `${Math.min(100, pct)}%` }}
                       />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
+                      <CalendarClock className="w-3 h-3 text-cyan-500 shrink-0" />
+                      <span className="truncate">
+                        {latestFormatted
+                          ? `Últ. control: ${latestFormatted.date}`
+                          : 'Sin controlar'}
+                      </span>
                     </div>
                   </div>
 
@@ -313,17 +337,19 @@ export default function InventoryModule() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowAddForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer"
-              >
-                {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                {showAddForm ? 'Cerrar' : 'Agregar ítem'}
-              </button>
+              {!isReader && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer"
+                >
+                  {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  {showAddForm ? 'Cerrar' : 'Agregar ítem'}
+                </button>
+              )}
             </div>
 
-            {showAddForm && (
+            {!isReader && showAddForm && (
               <form
                 onSubmit={handleCreateItem}
                 className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0F19] border border-emerald-500/30 items-end"
@@ -427,7 +453,7 @@ export default function InventoryModule() {
             </div>
           </div>
 
-          {/* Table with exact columns: Código, Producto, Cantidad (editable), Sistema, Contabilizado */}
+          {/* Table with exact columns: Código, Producto, Cantidad, Sistema, Último control, Contabilizado */}
           <div className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -437,72 +463,110 @@ export default function InventoryModule() {
                     <th className="px-4 py-3">Producto</th>
                     <th className="px-4 py-3 text-right">Cantidad</th>
                     <th className="px-4 py-3">Sistema</th>
+                    <th className="px-4 py-3">Último control</th>
                     <th className="px-4 py-3 text-center">Contabilizado</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {activeRubroItems.map((item) => (
-                    <tr
-                      key={item.id}
-                      className={`border-b border-slate-200/70 dark:border-slate-800/80 text-xs transition-colors ${
-                        item.contabilizado
-                          ? 'bg-emerald-500/5'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                      }`}
-                    >
-                      <td className="px-4 py-3 tabular-nums font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
-                        {item.codigo}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100 min-w-[240px]">
-                        {item.producto}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <input
-                          type="number"
-                          step="any"
-                          value={item.cantidad}
-                          onChange={(e) =>
-                            updateInventoryQty(activeRubro.id, item.id, e.target.value)
-                          }
-                          className="w-24 px-2.5 py-1.5 rounded-lg text-xs tabular-nums font-bold text-right bg-slate-100 dark:bg-[#0B0F19] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-                        />
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <span className="px-2.5 py-1 rounded-md text-[11px] tabular-nums font-semibold bg-slate-100 dark:bg-[#0B0F19] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                          {item.sistema}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(item.contabilizado)}
-                            onChange={() => toggleInventoryItem(activeRubro.id, item.id)}
-                            className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
-                          />
-                          {item.contabilizado ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              OK
+                  {activeRubroItems.map((item) => {
+                    const controlTs = formatControlTimestamp(item.lastCheckedAt);
+                    return (
+                      <tr
+                        key={item.id}
+                        className={`border-b border-slate-200/70 dark:border-slate-800/80 text-xs transition-colors ${
+                          item.contabilizado
+                            ? 'bg-emerald-500/5'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="px-4 py-3 tabular-nums font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                          {item.codigo}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100 min-w-[240px]">
+                          {item.producto}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          {isReader ? (
+                            <span className="tabular-nums font-bold text-slate-900 dark:text-white">
+                              {formatDecimal(item.cantidad)}
                             </span>
                           ) : (
-                            <span className="text-[11px] font-semibold text-slate-400">
-                              Pend.
+                            <input
+                              type="number"
+                              step="any"
+                              value={item.cantidad}
+                              onChange={(e) =>
+                                updateInventoryQty(activeRubro.id, item.id, e.target.value)
+                              }
+                              className="w-24 px-2.5 py-1.5 rounded-lg text-xs tabular-nums font-bold text-right bg-slate-100 dark:bg-[#0B0F19] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                            />
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="px-2.5 py-1 rounded-md text-[11px] tabular-nums font-semibold bg-slate-100 dark:bg-[#0B0F19] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                            {item.sistema}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap tabular-nums">
+                          {controlTs ? (
+                            <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-200">
+                              <CalendarClock className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+                              <span>
+                                <strong>Últ. control:</strong> {controlTs.date}{' '}
+                                <span className="text-slate-400">{controlTs.time}</span>
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">
+                              Sin controlar
                             </span>
                           )}
-                        </label>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          {isReader ? (
+                            item.contabilizado ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                Contado
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                                Pendiente
+                              </span>
+                            )
+                          ) : (
+                            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item.contabilizado)}
+                                onChange={() => toggleInventoryItem(activeRubro.id, item.id)}
+                                className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                              />
+                              {item.contabilizado ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  OK
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-semibold text-slate-400">
+                                  Pend.
+                                </span>
+                              )}
+                            </label>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                   {activeRubroItems.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-6 py-12 text-center">
+                      <td colSpan={6} className="px-6 py-12 text-center">
                         <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">
                           {activeRubro.items.length === 0
                             ? 'No hay registros cargados todavía'
                             : 'No se encontraron ítems para el filtro aplicado'}
                         </div>
-                        {activeRubro.items.length === 0 && (
+                        {!isReader && activeRubro.items.length === 0 && (
                           <p className="text-xs text-slate-400 mt-1">
                             Usá &ldquo;Agregar ítem&rdquo; o sincronizá tus hojas externas para cargar el conteo de este rubro.
                           </p>

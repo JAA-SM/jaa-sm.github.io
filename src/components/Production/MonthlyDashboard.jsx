@@ -334,6 +334,7 @@ function OperatorsProductionCard({
   operarios,
   selectedMonthLabel,
   onOpenManage,
+  isReader,
 }) {
   const [roleView, setRoleView] = useState('combined'); // 'combined' | 'operario' | 'ayudante'
 
@@ -452,14 +453,16 @@ function OperatorsProductionCard({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenManage}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer"
-          >
-            <Users className="w-3.5 h-3.5 text-emerald-500" />
-            Gestionar operarios
-          </button>
+          {!isReader && (
+            <button
+              type="button"
+              onClick={onOpenManage}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer"
+            >
+              <Users className="w-3.5 h-3.5 text-emerald-500" />
+              Gestionar operarios
+            </button>
+          )}
         </div>
       </div>
 
@@ -582,6 +585,7 @@ export default function MonthlyDashboard() {
     jadeOrders,
     verticalOrders,
     operarios,
+    isReader,
     productionConfig,
     updateProductionConfig,
   } = useApp();
@@ -690,17 +694,19 @@ export default function MonthlyDashboard() {
             <option value="all">Acumulado Histórico</option>
           </select>
 
-          <button
-            onClick={() => {
-              setGoalForm(productionConfig.goals);
-              setCapForm(productionConfig.dailyCapacity);
-              setConfigOpen((v) => !v);
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#161E2E] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-500" />
-            Configurar Metas
-          </button>
+          {!isReader && (
+            <button
+              onClick={() => {
+                setGoalForm(productionConfig.goals);
+                setCapForm(productionConfig.dailyCapacity);
+                setConfigOpen((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#161E2E] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-500" />
+              Configurar Metas
+            </button>
+          )}
         </div>
       </div>
 
@@ -825,6 +831,7 @@ export default function MonthlyDashboard() {
           jadeMonth={jadeMonth}
           verticalMonth={verticalMonth}
           operarios={operarios}
+          isReader={isReader}
           selectedMonthLabel={
             selectedMonth === 'all' ? 'Acumulado Histórico' : formatMonthLabel(selectedMonth)
           }
@@ -832,10 +839,12 @@ export default function MonthlyDashboard() {
         />
       </div>
 
-      <OperariosModal
-        isOpen={operariosModalOpen}
-        onClose={() => setOperariosModalOpen(false)}
-      />
+      {!isReader && (
+        <OperariosModal
+          isOpen={operariosModalOpen}
+          onClose={() => setOperariosModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

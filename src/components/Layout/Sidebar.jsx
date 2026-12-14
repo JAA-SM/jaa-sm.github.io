@@ -8,6 +8,7 @@ import {
   Layers,
   X,
   Database,
+  Eye,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -43,6 +44,7 @@ export default function Sidebar() {
     globalBadges,
     setSyncModalOpen,
     syncStatus,
+    isReader,
   } = useApp();
 
   const renderBadge = (id) => {
@@ -150,26 +152,38 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {/* Footer: Sync shortcut + Collapse toggle */}
+      {/* Footer: Sync shortcut (solo admin) o indicador Modo Lectura + Collapse toggle */}
       <div className="p-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2 shrink-0">
-        <button
-          onClick={() => setSyncModalOpen(true)}
-          title="Integración Google Sheets / Supabase"
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100/80 dark:bg-[#161E2E] hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer ${
-            sidebarCollapsed ? 'justify-center px-2' : ''
-          }`}
-        >
-          <Database className="w-4 h-4 text-cyan-500 shrink-0" />
-          {!sidebarCollapsed && (
-            <div className="flex-1 flex items-center justify-between min-w-0">
-              <span className="truncate">Sheets / Supabase</span>
-              <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {syncStatus.provider}
-              </span>
-            </div>
-          )}
-        </button>
+        {!isReader ? (
+          <button
+            onClick={() => setSyncModalOpen(true)}
+            title="Integración Google Sheets / Supabase"
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-100/80 dark:bg-[#161E2E] hover:bg-slate-200/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer ${
+              sidebarCollapsed ? 'justify-center px-2' : ''
+            }`}
+          >
+            <Database className="w-4 h-4 text-cyan-500 shrink-0" />
+            {!sidebarCollapsed && (
+              <div className="flex-1 flex items-center justify-between min-w-0">
+                <span className="truncate">Sheets / Supabase</span>
+                <span className="inline-flex items-center gap-1 text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  {syncStatus.provider}
+                </span>
+              </div>
+            )}
+          </button>
+        ) : (
+          <div
+            title="Sesión en Modo Lectura (Solo consulta)"
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-500/10 border border-cyan-500/25 text-cyan-600 dark:text-cyan-300 ${
+              sidebarCollapsed ? 'justify-center px-2' : ''
+            }`}
+          >
+            <Eye className="w-4 h-4 shrink-0" />
+            {!sidebarCollapsed && <span className="truncate">Modo Lectura</span>}
+          </div>
+        )}
 
         <button
           onClick={() => setSidebarCollapsed((c) => !c)}

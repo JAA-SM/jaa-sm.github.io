@@ -40,6 +40,7 @@ export default function BranchTracking() {
     jadeOrders,
     verticalOrders,
     operarios,
+    isReader,
     updateSelcoOrder,
     updateJadeOrder,
     updateVerticalOrder,
@@ -201,17 +202,19 @@ export default function BranchTracking() {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => setOperariosModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer"
-            >
-              <Users className="w-3.5 h-3.5" />
-              Gestionar operarios
-              <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-[10px] tabular-nums">
-                {operarios.length}
-              </span>
-            </button>
+            {!isReader && (
+              <button
+                type="button"
+                onClick={() => setOperariosModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5" />
+                Gestionar operarios
+                <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-[10px] tabular-nums">
+                  {operarios.length}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -334,95 +337,130 @@ export default function BranchTracking() {
                       </td>
                     )}
                     <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={isDone}
-                          onChange={(e) => onToggle(e.target.checked)}
-                          className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
-                        />
+                      {isReader ? (
                         <span
-                          className={`text-[10px] font-bold uppercase ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${
                             isDone
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
                           }`}
                         >
                           {isDone ? 'Listo' : 'Pend.'}
                         </span>
-                      </label>
+                      ) : (
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={isDone}
+                            onChange={(e) => onToggle(e.target.checked)}
+                            className="w-4 h-4 accent-emerald-500 rounded cursor-pointer"
+                          />
+                          <span
+                            className={`text-[10px] font-bold uppercase ${
+                              isDone
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            {isDone ? 'Listo' : 'Pend.'}
+                          </span>
+                        </label>
+                      )}
                     </td>
 
-                    {/* Columna OPERARIO / AYUDANTE (habilitada al marcar LISTO) */}
-                    <td className="px-3 py-2.5 min-w-[260px]">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <select
-                          disabled={!isDone}
-                          value={selectedOperario}
-                          onChange={(e) => {
-                            const nextOp = e.target.value;
-                            patchRow(row.id, {
-                              operario: nextOp,
-                              ...(nextOp && nextOp === selectedAyudante ? { ayudante: '' } : {}),
-                            });
-                          }}
-                          title={
-                            isDone
-                              ? 'Operario principal'
-                              : 'Marcá el pedido como LISTO para asignar Operario'
-                          }
-                          className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors focus:outline-none ${
-                            isDone
-                              ? 'bg-white dark:bg-[#0B0F19] border-emerald-500/40 text-slate-900 dark:text-white focus:border-emerald-500 cursor-pointer'
-                              : 'bg-slate-100/70 dark:bg-[#0B0F19]/40 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600 opacity-55 cursor-not-allowed'
-                          }`}
-                        >
-                          <option value="">
-                            {isDone ? '— Operario —' : 'Operario'}
-                          </option>
-                          {operarioOptions.map((op) => (
-                            <option key={op} value={op}>
-                              {op}
+                    {/* Columna OPERARIO / AYUDANTE (solo lectura para rol lector) */}
+                    <td className="px-3 py-2.5 min-w-[240px]">
+                      {isReader ? (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {selectedOperario ? (
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-semibold">
+                              Op: {selectedOperario}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                          {selectedAyudante && (
+                            <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/25 font-semibold">
+                              Ay: {selectedAyudante}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <select
+                            disabled={!isDone}
+                            value={selectedOperario}
+                            onChange={(e) => {
+                              const nextOp = e.target.value;
+                              patchRow(row.id, {
+                                operario: nextOp,
+                                ...(nextOp && nextOp === selectedAyudante ? { ayudante: '' } : {}),
+                              });
+                            }}
+                            title={
+                              isDone
+                                ? 'Operario principal'
+                                : 'Marcá el pedido como LISTO para asignar Operario'
+                            }
+                            className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors focus:outline-none ${
+                              isDone
+                                ? 'bg-white dark:bg-[#0B0F19] border-emerald-500/40 text-slate-900 dark:text-white focus:border-emerald-500 cursor-pointer'
+                                : 'bg-slate-100/70 dark:bg-[#0B0F19]/40 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600 opacity-55 cursor-not-allowed'
+                            }`}
+                          >
+                            <option value="">
+                              {isDone ? '— Operario —' : 'Operario'}
                             </option>
-                          ))}
-                        </select>
+                            {operarioOptions.map((op) => (
+                              <option key={op} value={op}>
+                                {op}
+                              </option>
+                            ))}
+                          </select>
 
-                        <select
-                          disabled={!isDone}
-                          value={selectedAyudante}
-                          onChange={(e) => patchRow(row.id, { ayudante: e.target.value })}
-                          title={
-                            isDone
-                              ? 'Ayudante (opcional)'
-                              : 'Marcá el pedido como LISTO para asignar Ayudante'
-                          }
-                          className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-medium border transition-colors focus:outline-none ${
-                            isDone
-                              ? 'bg-white dark:bg-[#0B0F19] border-cyan-500/35 text-slate-800 dark:text-slate-200 focus:border-cyan-500 cursor-pointer'
-                              : 'bg-slate-100/70 dark:bg-[#0B0F19]/40 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600 opacity-55 cursor-not-allowed'
-                          }`}
-                        >
-                          <option value="">
-                            {isDone ? '— Sin ayudante —' : 'Ayudante'}
-                          </option>
-                          {ayudanteOptions.map((ay) => (
-                            <option key={ay} value={ay}>
-                              {ay}
+                          <select
+                            disabled={!isDone}
+                            value={selectedAyudante}
+                            onChange={(e) => patchRow(row.id, { ayudante: e.target.value })}
+                            title={
+                              isDone
+                                ? 'Ayudante (opcional)'
+                                : 'Marcá el pedido como LISTO para asignar Ayudante'
+                            }
+                            className={`w-full px-2 py-1.5 rounded-lg text-[11px] font-medium border transition-colors focus:outline-none ${
+                              isDone
+                                ? 'bg-white dark:bg-[#0B0F19] border-cyan-500/35 text-slate-800 dark:text-slate-200 focus:border-cyan-500 cursor-pointer'
+                                : 'bg-slate-100/70 dark:bg-[#0B0F19]/40 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600 opacity-55 cursor-not-allowed'
+                            }`}
+                          >
+                            <option value="">
+                              {isDone ? '— Sin ayudante —' : 'Ayudante'}
                             </option>
-                          ))}
-                        </select>
-                      </div>
+                            {ayudanteOptions.map((ay) => (
+                              <option key={ay} value={ay}>
+                                {ay}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </td>
 
-                    {/* Observaciones (arranca vacía por defecto) */}
+                    {/* Observaciones (solo lectura para rol lector) */}
                     <td className="px-3 py-2.5 min-w-[160px]">
-                      <input
-                        type="text"
-                        value={row.observaciones || ''}
-                        onChange={(e) => patchRow(row.id, { observaciones: e.target.value })}
-                        placeholder="Observaciones..."
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-[#0B0F19] border border-transparent focus:border-emerald-500 text-slate-800 dark:text-slate-200 focus:outline-none"
-                      />
+                      {isReader ? (
+                        <span className="text-xs text-slate-600 dark:text-slate-300">
+                          {row.observaciones || <span className="text-slate-400">—</span>}
+                        </span>
+                      ) : (
+                        <input
+                          type="text"
+                          value={row.observaciones || ''}
+                          onChange={(e) => patchRow(row.id, { observaciones: e.target.value })}
+                          placeholder="Observaciones..."
+                          className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-100 dark:bg-[#0B0F19] border border-transparent focus:border-emerald-500 text-slate-800 dark:text-slate-200 focus:outline-none"
+                        />
+                      )}
                     </td>
                   </tr>
                 );
@@ -444,11 +482,13 @@ export default function BranchTracking() {
         </div>
       </div>
 
-      {/* Modal de gestión de operarios del taller */}
-      <OperariosModal
-        isOpen={operariosModalOpen}
-        onClose={() => setOperariosModalOpen(false)}
-      />
+      {/* Modal de gestión de operarios del taller (solo admin) */}
+      {!isReader && (
+        <OperariosModal
+          isOpen={operariosModalOpen}
+          onClose={() => setOperariosModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

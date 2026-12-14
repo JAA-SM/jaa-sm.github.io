@@ -1,27 +1,43 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PlusCircle, CalendarClock, Share2, BarChart3 } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 import OrderEntryForm from './OrderEntryForm';
 import PendingAndSchedule from './PendingAndSchedule';
 import BranchTracking from './BranchTracking';
 import MonthlyDashboard from './MonthlyDashboard';
 
-const SUB_TABS = [
-  { id: 'resumen', label: 'Resumen Mensual', icon: BarChart3 },
-  { id: 'ingreso', label: 'Ingreso de Pedidos', icon: PlusCircle },
-  { id: 'pendientes', label: 'Pendientes y Agenda', icon: CalendarClock },
-  { id: 'seguimiento', label: 'Seguimiento Sucursales', icon: Share2 },
+const ALL_SUB_TABS = [
+  { id: 'resumen', label: 'Resumen Mensual', icon: BarChart3, readerAllowed: true },
+  { id: 'ingreso', label: 'Ingreso de Pedidos', icon: PlusCircle, readerAllowed: false },
+  { id: 'pendientes', label: 'Pendientes y Agenda', icon: CalendarClock, readerAllowed: false },
+  { id: 'seguimiento', label: 'Seguimiento de Pedidos', icon: Share2, readerAllowed: true },
 ];
 
 export default function ProductionModule() {
-  const [subTab, setSubTab] = useState('pendientes');
+  const { isReader } = useApp();
+  const [subTab, setSubTab] = useState(() => (isReader ? 'resumen' : 'pendientes'));
+
+  const visibleTabs = isReader
+    ? ALL_SUB_TABS.filter((t) => t.readerAllowed)
+    : ALL_SUB_TABS;
+
+  // Garantizar que el rol lector nunca pueda quedar en una pestaña no permitida
+  useEffect(() => {
+    if (isReader && (subTab === 'ingreso' || subTab === 'pendientes')) {
+      setSubTab('resumen');
+    }
+  }, [isReader, subTab]);
+
+  const effectiveTab =
+    isReader && (subTab === 'ingreso' || subTab === 'pendientes') ? 'resumen' : subTab;
 
   return (
     <div className="space-y-6">
       {/* Sub-module navigation */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        {SUB_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const Icon = tab.icon;
-          const active = subTab === tab.id;
+          const active = effectiveTab === tab.id;
           return (
             <button
               key={tab.id}
@@ -40,12 +56,12 @@ export default function ProductionModule() {
       </div>
 
       {/* Active sub-view */}
-      {subTab === 'ingreso' && (
+      {!isReader && effectiveTab === 'ingreso' && (
         <OrderEntryForm onOrderCreated={() => setSubTab('pendientes')} />
       )}
-      {subTab === 'pendientes' && <PendingAndSchedule />}
-      {subTab === 'seguimiento' && <BranchTracking />}
-      {subTab === 'resumen' && <MonthlyDashboard />}
+      {!isReader && effectiveTab === 'pendientes' && <PendingAndSchedule />}
+      {effectiveTab === 'seguimiento' && <BranchTracking />}
+      {effectiveTab === 'resumen' && <MonthlyDashboard />}
     </div>
   );
 }

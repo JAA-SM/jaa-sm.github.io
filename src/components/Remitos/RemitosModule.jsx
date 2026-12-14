@@ -1,10 +1,26 @@
 import React, { useState } from 'react';
-import { FilePlus2, BarChart2 } from 'lucide-react';
+import { FilePlus2, BarChart2, History } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
 import RemitosManagement from './RemitosManagement';
 import ProductsSummary from './ProductsSummary';
 
 export default function RemitosModule() {
+  const { isReader } = useApp();
   const [subTab, setSubTab] = useState('gestion'); // 'gestion' | 'resumen'
+
+  if (isReader) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 no-print">
+          <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow-md shadow-emerald-500/20">
+            <History className="w-4 h-4" />
+            Historial de Remitos (Solo consulta)
+          </span>
+        </div>
+        <RemitosManagement />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

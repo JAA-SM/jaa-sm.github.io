@@ -161,3 +161,27 @@ export function formatTimeAgo(isoString) {
     return isoString;
   }
 }
+
+/**
+ * Formatea una fecha ISO de control de inventario como { date: "14/12/2026", time: "02:55" }.
+ */
+export function formatControlTimestamp(isoString) {
+  if (!isoString) return null;
+  try {
+    const d = new Date(isoString);
+    if (Number.isNaN(d.getTime())) return null;
+    const date = d.toLocaleDateString('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const time = d.toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return { date, time };
+  } catch {
+    return null;
+  }
+}

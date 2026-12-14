@@ -37,7 +37,7 @@ const emptyProductRow = () => ({
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 export default function RemitosManagement() {
-  const { remitos, addRemito, updateRemito, deleteRemito, pushToast } = useApp();
+  const { remitos, addRemito, updateRemito, deleteRemito, pushToast, isReader } = useApp();
   const { findByCode } = useCatalog();
   const fileInputRef = useRef(null);
 
@@ -246,8 +246,9 @@ export default function RemitosManagement() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* ================================================================= */}
-      {/* COLUMNA IZQUIERDA — LECTOR DE REMITOS + NUEVO / EDITAR REMITO */}
+      {/* COLUMNA IZQUIERDA — LECTOR DE REMITOS + NUEVO / EDITAR REMITO (SOLO ADMIN) */}
       {/* ================================================================= */}
+      {!isReader && (
       <div className="xl:col-span-6 space-y-4">
         {/* Tarjeta compacta: Lector de Remitos */}
         <div className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
@@ -576,11 +577,16 @@ export default function RemitosManagement() {
           </div>
         </form>
       </div>
+      )}
 
       {/* ================================================================= */}
       {/* COLUMNA DERECHA — HISTORIAL DE REMITOS */}
       {/* ================================================================= */}
-      <div className="xl:col-span-6 rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div
+        className={`${
+          isReader ? 'xl:col-span-12' : 'xl:col-span-6'
+        } rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden`}
+      >
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -653,30 +659,35 @@ export default function RemitosManagement() {
                     <button
                       type="button"
                       onClick={() => setDetailRemito(remito)}
-                      className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-cyan-500 hover:bg-cyan-500/10 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-300 hover:text-cyan-500 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                       title="Ver detalle"
                     >
                       <Eye className="w-4 h-4" />
+                      {isReader && <span>Ver detalle</span>}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(remito)}
-                      className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
-                      title="Editar remito"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editingId === remito.id) resetForm();
-                        deleteRemito(remito.id);
-                      }}
-                      className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title="Eliminar remito"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {!isReader && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEdit(remito)}
+                          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                          title="Editar remito"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingId === remito.id) resetForm();
+                            deleteRemito(remito.id);
+                          }}
+                          className="p-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title="Eliminar remito"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

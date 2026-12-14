@@ -95,6 +95,7 @@ var SHEETS_DEF = {
     'cantidad',
     'sistema',
     'contabilizado',
+    'ultimoControl',
   ],
   METADATA: ['clave', 'valor'],
 };
@@ -207,17 +208,19 @@ function doPost(e) {
 
     var rawBody = (e && e.postData && e.postData.contents) || '{}';
     var body = JSON.parse(rawBody);
+    var incomingToken = body.token || (e && e.parameter && e.parameter.token) || '';
 
-    if (!isAuthorized(body.token)) {
-      return jsonResponse({ ok: false, error: 'Token inválido' });
+    if (!isAuthorized(incomingToken)) {
+      return jsonResponse({ ok: false, error: 'Token inválido (verificá API_TOKEN)' });
     }
 
     var action = body.action || 'syncSnapshot';
 
     if (action === 'syncSnapshot' && body.payload) {
-      writeFullSnapshot(body.payload);
+      var written = writeFullSnapshot(body.payload);
       return jsonResponse({
         ok: true,
+        written: written,
         syncedAt: new Date().toISOString(),
       });
     }
@@ -259,6 +262,11 @@ function toNum(val) {
 function toStr(val) {
   if (val === null || val === undefined) return '';
   return String(val);
+}
+
+function asText(val) {
+  var s = toStr(val);
+  return s ? "'" + s : '';
 }
 
 function readSheetObjects(sheetName) {
@@ -428,7 +436,7 @@ function readFullSnapshot() {
     };
   });
 
-  // Inventario (siempre preservando los 12 rubros base)
+  // Inventario (siempre preservando los 12 rubros base y fecha de último control)
   var invByRubro = {};
   readSheetObjects('INVENTARIO').forEach(function (it) {
     var rubroId = toStr(it.rubroId);
@@ -440,6 +448,7 @@ function readFullSnapshot() {
       cantidad: toNum(it.cantidad),
       sistema: toStr(it.sistema),
       contabilizado: toBool(it.contabilizado),
+      lastCheckedAt: toStr(it.ultimoControl) || null,
     });
   });
 
@@ -481,10 +490,10 @@ function writeFullSnapshot(data) {
       toStr(r.id),
       toStr(r.orderGroupId),
       toStr(r.ml || '-'),
-      "'" + toStr(r.ingreso),
+      asText(r.ingreso),
       toStr(r.vendedor),
       toStr(r.cliente),
-      "'" + toStr(r.numero),
+      asText(r.numero),
       toStr(r.factura || '-'),
       toNum(r.cant),
       toStr(r.material),
@@ -493,7 +502,7 @@ function writeFullSnapshot(data) {
       toStr(r.sucursalReserva || 'Pendiente'),
       Boolean(r.incompleto),
       toStr(r.programadoDia || ''),
-      r.programadoFechaIso ? "'" + toStr(r.programadoFechaIso) : '',
+      asText(r.programadoFechaIso),
       Boolean(r.estado),
       toStr(r.operario || ''),
       toStr(r.ayudante || ''),
@@ -508,12 +517,12 @@ function writeFullSnapshot(data) {
     return [
       toStr(r.id),
       toStr(r.orderGroupId),
-      "'" + toStr(r.ingreso),
+      asText(r.ingreso),
       toStr(r.programadoDia || ''),
-      r.programadoFechaIso ? "'" + toStr(r.programadoFechaIso) : '',
+      asText(r.programadoFechaIso),
       toStr(r.vendedor),
       toStr(r.cliente),
-      "'" + toStr(r.numero),
+      asText(r.numero),
       toStr(r.factura || '-'),
       toNum(r.cant),
       toStr(r.material),
@@ -529,12 +538,12 @@ function writeFullSnapshot(data) {
     return [
       toStr(r.id),
       toStr(r.orderGroupId),
-      "'" + toStr(r.ingreso),
+      asText(r.ingreso),
       toStr(r.programadoDia || ''),
-      r.programadoFechaIso ? "'" + toStr(r.programadoFechaIso) : '',
+      asText(r.programadoFechaIso),
       toStr(r.cliente),
       toStr(r.vendedor),
-      "'" + toStr(r.numero),
+      asText(r.numero),
       toStr(r.factura || '-'),
       toNum(r.cant),
       toStr(r.material),
@@ -571,13 +580,13 @@ function writeFullSnapshot(data) {
       toStr(rem.id),
       toStr(rem.cliente),
       toStr(rem.factura),
-      "'" + toStr(rem.fecha),
+      asText(rem.fecha),
     ]);
     (rem.items || []).forEach(function (it) {
       remitoItemRows.push([
         toStr(it.id),
         toStr(rem.id),
-        "'" + toStr(it.codigo),
+        asText(it.codigo),
         toNum(it.cantidad),
         toStr(it.descripcion),
         Boolean(it.contabilizar),
@@ -594,11 +603,12 @@ function writeFullSnapshot(data) {
         toStr(rubro.id),
         toStr(rubro.nombre),
         toStr(it.id),
-        "'" + toStr(it.codigo),
+        asText(it.codigo),
         toStr(it.producto),
         toNum(it.cantidad),
         toStr(it.sistema),
         Boolean(it.contabilizado),
+        asText(it.lastCheckedAt || ''),
       ]);
     });
   });
@@ -610,4 +620,13 @@ function writeFullSnapshot(data) {
     ['version', '2'],
   ];
   overwriteSheetRows('METADATA', metaRows);
+
+  return {
+    selco: selcoRows.length,
+    jade: jadeRows.length,
+    vertical: verticalRows.length,
+    remitos: remitoRows.length,
+    remitosItems: remitoItemRows.length,
+    inventario: invRows.length,
+  };
 }
