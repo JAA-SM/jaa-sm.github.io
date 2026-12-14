@@ -51,6 +51,20 @@ function buildDayLabelFromIso(isoDate) {
   }
 }
 
+function isSameProductionOrder(a, b) {
+  if (!a || !b) return false;
+  if (a.orderGroupId && b.orderGroupId) {
+    return a.orderGroupId === b.orderGroupId;
+  }
+  const norm = (val) => String(val || '').trim().toLowerCase();
+  return (
+    norm(a.numero) !== '' &&
+    norm(a.numero) === norm(b.numero) &&
+    norm(a.factura) === norm(b.factura) &&
+    norm(a.cliente) === norm(b.cliente)
+  );
+}
+
 export function AppProvider({ children }) {
   // Theme & Navigation UI state
   const [theme, setTheme] = useState(() => localStorage.getItem('amiano_theme') || 'dark');
@@ -459,14 +473,47 @@ export function AppProvider({ children }) {
 
   const deleteSelcoOrder = useCallback(
     (id) => {
+      const current = dataRef.current;
+      const target = current.selcoOrders.find((r) => r.id === id);
+      if (!target) return;
+
+      const remainingSelco = current.selcoOrders.filter((r) => r.id !== id);
+      const hasOtherPlates =
+        remainingSelco.some((p) => isSameProductionOrder(p, target)) ||
+        current.verticalOrders.some((p) => isSameProductionOrder(p, target));
+
+      const linkedJadeRemovedCount = hasOtherPlates
+        ? 0
+        : current.jadeOrders.filter((j) => isSameProductionOrder(j, target)).length;
+
       commitData(
-        (prev) => ({
-          ...prev,
-          selcoOrders: prev.selcoOrders.filter((r) => r.id !== id),
-        }),
-        { entity: 'selco', action: 'delete', id }
+        (prev) => {
+          const nextSelco = prev.selcoOrders.filter((r) => r.id !== id);
+          const stillHasPlates =
+            nextSelco.some((p) => isSameProductionOrder(p, target)) ||
+            prev.verticalOrders.some((p) => isSameProductionOrder(p, target));
+
+          return {
+            ...prev,
+            selcoOrders: nextSelco,
+            jadeOrders: stillHasPlates
+              ? prev.jadeOrders
+              : prev.jadeOrders.filter((j) => !isSameProductionOrder(j, target)),
+          };
+        },
+        {
+          entity: 'selco',
+          action: linkedJadeRemovedCount > 0 ? 'delete_cascade' : 'delete',
+          id,
+        }
       );
-      pushToast('Registro eliminado de Selco SK2.', 'info');
+
+      pushToast(
+        linkedJadeRemovedCount > 0
+          ? `Registro eliminado de Selco SK2 junto con ${linkedJadeRemovedCount} canto(s) asociado(s) de Jade 240.`
+          : 'Registro eliminado de Selco SK2.',
+        'info'
+      );
     },
     [commitData, pushToast]
   );
@@ -734,14 +781,47 @@ export function AppProvider({ children }) {
 
   const deleteVerticalOrder = useCallback(
     (id) => {
+      const current = dataRef.current;
+      const target = current.verticalOrders.find((r) => r.id === id);
+      if (!target) return;
+
+      const remainingVertical = current.verticalOrders.filter((r) => r.id !== id);
+      const hasOtherPlates =
+        remainingVertical.some((p) => isSameProductionOrder(p, target)) ||
+        current.selcoOrders.some((p) => isSameProductionOrder(p, target));
+
+      const linkedJadeRemovedCount = hasOtherPlates
+        ? 0
+        : current.jadeOrders.filter((j) => isSameProductionOrder(j, target)).length;
+
       commitData(
-        (prev) => ({
-          ...prev,
-          verticalOrders: prev.verticalOrders.filter((r) => r.id !== id),
-        }),
-        { entity: 'vertical', action: 'delete', id }
+        (prev) => {
+          const nextVertical = prev.verticalOrders.filter((r) => r.id !== id);
+          const stillHasPlates =
+            nextVertical.some((p) => isSameProductionOrder(p, target)) ||
+            prev.selcoOrders.some((p) => isSameProductionOrder(p, target));
+
+          return {
+            ...prev,
+            verticalOrders: nextVertical,
+            jadeOrders: stillHasPlates
+              ? prev.jadeOrders
+              : prev.jadeOrders.filter((j) => !isSameProductionOrder(j, target)),
+          };
+        },
+        {
+          entity: 'vertical',
+          action: linkedJadeRemovedCount > 0 ? 'delete_cascade' : 'delete',
+          id,
+        }
       );
-      pushToast('Registro eliminado de Cortadora Vertical.', 'info');
+
+      pushToast(
+        linkedJadeRemovedCount > 0
+          ? `Registro eliminado de Cortadora Vertical junto con ${linkedJadeRemovedCount} canto(s) asociado(s) de Jade 240.`
+          : 'Registro eliminado de Cortadora Vertical.',
+        'info'
+      );
     },
     [commitData, pushToast]
   );
