@@ -259,10 +259,10 @@ export default function RemitosManagement() {
         {/* Tarjeta compacta: Lector de Remitos */}
         <div
           className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm"
-          style={{ display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'stretch' }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '12px', width: '100%' }}
         >
-          {/* Hijo 1 (arriba): Ícono + Título y descripción a lo ancho */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%' }}>
+          {/* Fila superior (100% de ancho): Ícono + Título y descripción */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', width: '100%' }}>
             <div
               className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 text-emerald-500"
               style={{ flexShrink: 0 }}
@@ -279,7 +279,7 @@ export default function RemitosManagement() {
             </div>
           </div>
 
-          {/* Hijo 2 (abajo): Botones de acción en fila independiente */}
+          {/* Fila inferior (debajo del texto): 3 botones */}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', width: '100%' }}>
             {/* Cámara trasera directa en celulares */}
             <input
