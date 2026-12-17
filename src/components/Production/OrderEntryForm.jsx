@@ -14,10 +14,11 @@ import {
   X,
   Loader2,
   RotateCcw,
+  FileText,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { SUCURSALES, resolveSucursalCode } from '../../data/mockData';
-import { analyzeOrderImageWithGemini, hasGeminiApiKey } from '../../services/geminiOcr';
+import { analyzeOrderImageWithGemini, hasGeminiApiKey, isPdfFile } from '../../services/geminiOcr';
 import { parseDecimal, formatDecimal } from '../../utils/formatters';
 import CatalogAutocomplete from '../Common/CatalogAutocomplete';
 
@@ -28,6 +29,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 export default function OrderEntryForm({ onOrderCreated }) {
   const { addProductionOrder, pushToast } = useApp();
   const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   const [cliente, setCliente] = useState('');
   const [ingreso, setIngreso] = useState(todayIso);
@@ -58,6 +60,10 @@ export default function OrderEntryForm({ onOrderCreated }) {
     setUploadedFile(file);
     setOcrError('');
     setOcrDetectedInfo(null);
+    if (isPdfFile(file)) {
+      setUploadedImage(null);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (e) => setUploadedImage(e.target.result);
     reader.readAsDataURL(file);
@@ -209,6 +215,8 @@ export default function OrderEntryForm({ onOrderCreated }) {
     setUploadedFile(null);
     setOcrDetectedInfo(null);
     setOcrError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
 
     if (onOrderCreated) onOrderCreated(destino);
   };
@@ -233,13 +241,32 @@ export default function OrderEntryForm({ onOrderCreated }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Cámara trasera directa en celulares */}
             <input
-              ref={fileInputRef}
+              ref={cameraInputRef}
               type="file"
               accept="image/*"
+              capture="environment"
               className="hidden"
               onChange={(e) => handleImageSelect(e.target.files?.[0])}
             />
+            {/* Selector general de archivos (galería, WhatsApp, PDFs) */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => handleImageSelect(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={isAnalyzing}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Camera className="w-4 h-4 text-emerald-500" />
+              Sacar foto
+            </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -247,7 +274,7 @@ export default function OrderEntryForm({ onOrderCreated }) {
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               <UploadCloud className="w-4 h-4 text-cyan-500" />
-              {uploadedImage ? 'Cambiar foto' : 'Subir foto de orden'}
+              Subir archivo
             </button>
             <button
               type="button"
@@ -305,11 +332,20 @@ export default function OrderEntryForm({ onOrderCreated }) {
           </div>
         )}
 
-        {/* Preview + Resultado extraído */}
-        {uploadedImage && (
+        {/* Preview (Imagen o PDF) + Resultado extraído */}
+        {uploadedFile && (
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0 bg-slate-900">
-              <img src={uploadedImage} alt="Orden cargada" className="w-full h-full object-cover" />
+            <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0 bg-slate-900 flex items-center justify-center">
+              {uploadedImage ? (
+                <img src={uploadedImage} alt="Orden cargada" className="w-full h-full object-cover" />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-1 text-rose-400 p-2 text-center">
+                  <FileText className="w-8 h-8" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30">
+                    PDF
+                  </span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -318,9 +354,10 @@ export default function OrderEntryForm({ onOrderCreated }) {
                   setOcrDetectedInfo(null);
                   setOcrError('');
                   if (fileInputRef.current) fileInputRef.current.value = '';
+                  if (cameraInputRef.current) cameraInputRef.current.value = '';
                 }}
                 className="absolute top-1 right-1 p-1 rounded-full bg-slate-950/80 text-white hover:bg-rose-600 cursor-pointer"
-                title="Quitar imagen"
+                title="Quitar archivo"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -351,7 +388,7 @@ export default function OrderEntryForm({ onOrderCreated }) {
                 </div>
               ) : (
                 <p className="text-slate-500 dark:text-slate-400">
-                  Imagen cargada. Hacé clic en <strong>&ldquo;Leer Orden&rdquo;</strong> para autocompletar el formulario y luego revisá los datos antes de guardar.
+                  Archivo listo. Hacé clic en <strong>&ldquo;Leer Orden&rdquo;</strong> para autocompletar el formulario y luego revisá los datos antes de guardar.
                 </p>
               )}
             </div>

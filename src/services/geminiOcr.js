@@ -15,13 +15,30 @@ const MODEL_FALLBACK_CHAIN = [
 ];
 
 const RETRY_DELAYS_MS = [1500, 3000];
-const MAX_IMAGE_WIDTH = 1600;
-const JPEG_QUALITY = 0.85;
+const MAX_IMAGE_DIMENSION = 1600;
+const JPEG_QUALITY = 0.8;
 
 const FRIENDLY_SATURATED_MSG =
   'El servicio de lectura está temporalmente saturado. Podés reintentar en unos segundos o cargar los datos manualmente.';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function isPdfFile(file) {
+  if (!file) return false;
+  const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  return type === 'application/pdf' || name.endsWith('.pdf');
+}
+
+export function isImageFile(file) {
+  if (!file) return false;
+  const type = String(file.type || '').toLowerCase();
+  const name = String(file.name || '').toLowerCase();
+  return (
+    type.startsWith('image/') ||
+    /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(name)
+  );
+}
 
 function rawFileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -30,19 +47,33 @@ function rawFileToBase64(file) {
       const result = String(reader.result || '');
       const commaIdx = result.indexOf(',');
       const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
-      resolve({ base64, mimeType: file.type || 'image/jpeg' });
+      const mimeType =
+        file.type || (isPdfFile(file) ? 'application/pdf' : 'image/jpeg');
+      resolve({ base64, mimeType });
     };
-    reader.onerror = () => reject(new Error('No se pudo leer el archivo de imagen.'));
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
     reader.readAsDataURL(file);
   });
 }
 
 /**
- * Redimensiona y comprime la imagen en un <canvas> invisible:
- * - Ancho máximo: 1600px (mantiene proporción)
- * - Formato salida: image/jpeg con calidad 0.85
+ * Comprime imágenes en el navegador usando <canvas> antes de enviarlas a la API:
+ * - Si el archivo es un PDF (o no es imagen), lo devuelve tal cual sin comprimir.
+ * - Si es imagen (image/*): redimensiona manteniendo proporción para que el lado
+ *   más largo no supere 1600px y exporta en image/jpeg calidad 0.8.
  */
-async function compressImageToBase64(file) {
+export async function compressImage(
+  file,
+  maxDimension = MAX_IMAGE_DIMENSION,
+  quality = JPEG_QUALITY
+) {
+  if (!file) return null;
+
+  // PDFs u otros archivos no-imagen pasan intactos sin comprimir
+  if (isPdfFile(file) || !isImageFile(file)) {
+    return rawFileToBase64(file);
+  }
+
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return rawFileToBase64(file);
   }
@@ -55,10 +86,11 @@ async function compressImageToBase64(file) {
       try {
         let targetWidth = img.naturalWidth || img.width;
         let targetHeight = img.naturalHeight || img.height;
+        const longestSide = Math.max(targetWidth, targetHeight);
 
-        if (targetWidth > MAX_IMAGE_WIDTH) {
-          const scale = MAX_IMAGE_WIDTH / targetWidth;
-          targetWidth = MAX_IMAGE_WIDTH;
+        if (longestSide > maxDimension) {
+          const scale = maxDimension / longestSide;
+          targetWidth = Math.max(1, Math.round(targetWidth * scale));
           targetHeight = Math.max(1, Math.round(targetHeight * scale));
         }
 
@@ -78,7 +110,7 @@ async function compressImageToBase64(file) {
         ctx.fillRect(0, 0, targetWidth, targetHeight);
         ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
         const commaIdx = dataUrl.indexOf(',');
         const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
 
@@ -324,14 +356,14 @@ async function requestStructuredJsonFromImage(file, promptText, onStatusChange) 
     throw new Error('Subí primero una foto o imagen del documento.');
   }
 
-  // 1. Comprimir imagen en el navegador (<canvas> máx 1600px, JPEG 0.85)
-  notify('Optimizando imagen...');
-  const compressed = await compressImageToBase64(file);
-  if (!compressed?.base64) {
-    throw new Error('No se pudo procesar la imagen seleccionada. Probá con otra foto.');
+  // 1. Si es imagen, comprimir en el navegador (<canvas> máx 1600px lado mayor, JPEG 0.8); si es PDF, pasa directo
+  notify(isPdfFile(file) ? 'Preparando PDF...' : 'Optimizando imagen...');
+  const prepared = await compressImage(file);
+  if (!prepared?.base64) {
+    throw new Error('No se pudo procesar el archivo seleccionado. Probá con otra foto o PDF.');
   }
 
-  const { base64: base64Data, mimeType } = compressed;
+  const { base64: base64Data, mimeType } = prepared;
 
   // 2. Recorrer la cadena de respaldo de modelos con hasta 2 reintentos (1.5s y 3s)
   let hadInvalidJson = false;
