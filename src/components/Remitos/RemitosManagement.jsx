@@ -255,15 +255,21 @@ export default function RemitosManagement() {
       {/* COLUMNA IZQUIERDA — LECTOR DE REMITOS + NUEVO / EDITAR REMITO (SOLO ADMIN) */}
       {/* ================================================================= */}
       {!isReader && (
-      <div className="xl:col-span-6 space-y-4">
+      <div className="xl:col-span-6 min-w-0 space-y-4">
         {/* Tarjeta compacta: Lector de Remitos */}
-        <div className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3.5">
-          {/* Fila 1: Ícono + Título y descripción ocupando todo el ancho */}
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 text-emerald-500 shrink-0">
+        <div
+          className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm"
+          style={{ display: 'flex', flexDirection: 'column', gap: '14px', alignItems: 'stretch' }}
+        >
+          {/* Hijo 1 (arriba): Ícono + Título y descripción a lo ancho */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%' }}>
+            <div
+              className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 text-emerald-500"
+              style={{ flexShrink: 0 }}
+            >
               <Camera className="w-4 h-4" />
             </div>
-            <div className="flex-1 min-w-0">
+            <div style={{ flex: 1, minWidth: 0 }}>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Lector de Remitos
               </h3>
@@ -273,8 +279,8 @@ export default function RemitosManagement() {
             </div>
           </div>
 
-          {/* Fila 2: Botones de acción en línea separada sin apilar texto */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Hijo 2 (abajo): Botones de acción en fila independiente */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', width: '100%' }}>
             {/* Cámara trasera directa en celulares */}
             <input
               ref={cameraInputRef}
@@ -296,7 +302,8 @@ export default function RemitosManagement() {
               type="button"
               onClick={() => cameraInputRef.current?.click()}
               disabled={isAnalyzing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
+              style={{ whiteSpace: 'nowrap' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Camera className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               Sacar foto
@@ -305,7 +312,8 @@ export default function RemitosManagement() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isAnalyzing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+              style={{ whiteSpace: 'nowrap' }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               <UploadCloud className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
               Subir archivo
@@ -314,7 +322,8 @@ export default function RemitosManagement() {
               type="button"
               onClick={handleAnalyzeRemito}
               disabled={isAnalyzing || !uploadedFile}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-white bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:opacity-50 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+              style={{ whiteSpace: 'nowrap' }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:opacity-50 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
             >
               {isAnalyzing ? (
                 <>
