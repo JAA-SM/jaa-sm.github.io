@@ -257,77 +257,77 @@ export default function RemitosManagement() {
       {!isReader && (
       <div className="xl:col-span-6 space-y-4">
         {/* Tarjeta compacta: Lector de Remitos */}
-        <div className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 text-emerald-500 shrink-0">
-                <Camera className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Lector de Remitos
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Subí una foto para completar cliente, factura, fecha y productos con cruce de catálogo.
-                </p>
-              </div>
+        <div className="rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3.5">
+          {/* Fila 1: Ícono + Título y descripción ocupando todo el ancho */}
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 text-emerald-500 shrink-0">
+              <Camera className="w-4 h-4" />
             </div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Lector de Remitos
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                Subí una foto o PDF para completar cliente, factura, fecha y productos con cruce de catálogo.
+              </p>
+            </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {/* Cámara trasera directa en celulares */}
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => handleImageSelect(e.target.files?.[0])}
-              />
-              {/* Selector general de archivos (galería, WhatsApp, PDFs) */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf,.pdf"
-                className="hidden"
-                onChange={(e) => handleImageSelect(e.target.files?.[0])}
-              />
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                disabled={isAnalyzing}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Camera className="w-3.5 h-3.5 text-emerald-500" />
-                Sacar foto
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isAnalyzing}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <UploadCloud className="w-3.5 h-3.5 text-cyan-500" />
-                Subir archivo
-              </button>
-              <button
-                type="button"
-                onClick={handleAnalyzeRemito}
-                disabled={isAnalyzing || !uploadedFile}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:opacity-50 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
-              >
-                {isAnalyzing ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    {analyzingStatus}
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Leer Remito
-                  </>
-                )}
-              </button>
-            </div>
+          {/* Fila 2: Botones de acción en línea separada sin apilar texto */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Cámara trasera directa en celulares */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => handleImageSelect(e.target.files?.[0])}
+            />
+            {/* Selector general de archivos (galería, WhatsApp, PDFs) */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => handleImageSelect(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={isAnalyzing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Camera className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              Sacar foto
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isAnalyzing}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap bg-slate-100 dark:bg-[#0B0F19] hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <UploadCloud className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
+              Subir archivo
+            </button>
+            <button
+              type="button"
+              onClick={handleAnalyzeRemito}
+              disabled={isAnalyzing || !uploadedFile}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap text-white bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 disabled:opacity-50 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+            >
+              {isAnalyzing ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  {analyzingStatus}
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  Leer Remito
+                </>
+              )}
+            </button>
           </div>
 
           {!apiKeyPresent && (
