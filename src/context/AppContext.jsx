@@ -1060,6 +1060,41 @@ export function AppProvider({ children }) {
     [commitData]
   );
 
+  const updateInventorySistema = useCallback(
+    (rubroId, itemId, newSistema) => {
+      const nextVal = String(newSistema ?? '').trim();
+      const currentRubro = dataRef.current.inventory.find((r) => r.id === rubroId);
+      const currentItem = currentRubro?.items.find((i) => i.id === itemId);
+      if (!currentItem || (currentItem.sistema || '') === nextVal) return;
+
+      const now = new Date().toISOString();
+      commitData(
+        (prev) => ({
+          ...prev,
+          inventoryLastUpdated: now,
+          inventory: prev.inventory.map((rubro) =>
+            rubro.id !== rubroId
+              ? rubro
+              : {
+                  ...rubro,
+                  items: rubro.items.map((item) =>
+                    item.id === itemId
+                      ? {
+                          ...item,
+                          sistema: nextVal,
+                          lastCheckedAt: item.contabilizado ? now : item.lastCheckedAt || null,
+                        }
+                      : item
+                  ),
+                }
+          ),
+        }),
+        { entity: 'inventario', action: 'update_sistema', rubroId, itemId }
+      );
+    },
+    [commitData]
+  );
+
   const addInventoryItem = useCallback(
     (rubroId, newItem) => {
       const now = new Date().toISOString();
@@ -1237,6 +1272,7 @@ export function AppProvider({ children }) {
     // Inventory actions
     toggleInventoryItem,
     updateInventoryQty,
+    updateInventorySistema,
     addInventoryItem,
   };
 

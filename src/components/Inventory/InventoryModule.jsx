@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,42 @@ import CatalogAutocomplete from '../Common/CatalogAutocomplete';
 
 const MILESTONES = [6, 18, 30, 50, 75, 100];
 
+function SistemaInput({ value, onCommit }) {
+  const [draft, setDraft] = useState(value || '');
+
+  useEffect(() => {
+    setDraft(value || '');
+  }, [value]);
+
+  const handleCommit = () => {
+    const trimmed = draft.trim();
+    if (trimmed !== (value || '').trim()) {
+      onCommit(trimmed);
+    } else {
+      setDraft(value || '');
+    }
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      placeholder="Ej. CONTROL 4/12"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={handleCommit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value || '');
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-36 px-2.5 py-1.5 rounded-lg text-xs tabular-nums font-semibold bg-slate-100 dark:bg-[#0B0F19] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors"
+    />
+  );
+}
+
 export default function InventoryModule() {
   const {
     inventory,
@@ -28,6 +64,7 @@ export default function InventoryModule() {
     isReader,
     toggleInventoryItem,
     updateInventoryQty,
+    updateInventorySistema,
     addInventoryItem,
   } = useApp();
 
@@ -503,9 +540,18 @@ export default function InventoryModule() {
                           )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="px-2.5 py-1 rounded-md text-[11px] tabular-nums font-semibold bg-slate-100 dark:bg-[#0B0F19] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {item.sistema}
-                          </span>
+                          {isReader ? (
+                            <span className="px-2.5 py-1 rounded-md text-[11px] tabular-nums font-semibold bg-slate-100 dark:bg-[#0B0F19] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              {item.sistema || '—'}
+                            </span>
+                          ) : (
+                            <SistemaInput
+                              value={item.sistema}
+                              onCommit={(val) =>
+                                updateInventorySistema(activeRubro.id, item.id, val)
+                              }
+                            />
+                          )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                           {controlTs ? (
