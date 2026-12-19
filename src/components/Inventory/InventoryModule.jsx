@@ -261,8 +261,9 @@ export default function InventoryModule() {
 
               // Última fecha de control dentro del rubro
               const latestControlIso = rubro.items.reduce((latest, it) => {
-                if (!it.lastCheckedAt) return latest;
-                if (!latest || it.lastCheckedAt > latest) return it.lastCheckedAt;
+                const ts = it.lastCheckedAt || it.ultimoControl || null;
+                if (!ts) return latest;
+                if (!latest || ts > latest) return ts;
                 return latest;
               }, null);
               const latestFormatted = formatControlTimestamp(latestControlIso);
@@ -506,7 +507,9 @@ export default function InventoryModule() {
                 </thead>
                 <tbody>
                   {activeRubroItems.map((item) => {
-                    const controlTs = formatControlTimestamp(item.lastCheckedAt);
+                    const controlTs = formatControlTimestamp(
+                      item.lastCheckedAt || item.ultimoControl
+                    );
                     return (
                       <tr
                         key={item.id}

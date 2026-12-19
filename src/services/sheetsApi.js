@@ -97,15 +97,45 @@ export function saveSyncConfig(config) {
 
 /**
  * Normaliza un snapshot leído de Sheets/Supabase/Local para garantizar que
- * siempre existan los 12 rubros de inventario y todas las claves esperadas.
+ * siempre existan los 12 rubros de inventario, todas las claves esperadas y
+ * el mapeo consistente de la fecha de último control (`lastCheckedAt` / `ultimoControl`).
  */
-function normalizeLoadedSnapshot(raw) {
+function normalizeLoadedSnapshot(raw, localBackup = null) {
   if (!raw || typeof raw !== 'object') return null;
+
+  // Mapa opcional de timestamps locales para no perder `lastCheckedAt` si un despliegue
+  // viejo de Apps Script todavía no devolvía la columna `ultimoControl`
+  const backupTimestampsById = new Map();
+  if (localBackup && Array.isArray(localBackup.inventory)) {
+    localBackup.inventory.forEach((rubro) => {
+      (rubro.items || []).forEach((it) => {
+        const ts = it.lastCheckedAt || it.ultimoControl || it.lastControlAt || null;
+        if (it.id && ts) backupTimestampsById.set(it.id, ts);
+      });
+    });
+  }
 
   const existingByRubro = new Map();
   if (Array.isArray(raw.inventory)) {
     raw.inventory.forEach((r) => {
-      if (r && r.id) existingByRubro.set(r.id, Array.isArray(r.items) ? r.items : []);
+      if (r && r.id) {
+        const items = Array.isArray(r.items)
+          ? r.items.map((it) => {
+              const incomingTs =
+                it.lastCheckedAt || it.ultimoControl || it.lastControlAt || null;
+              const resolvedTs =
+                incomingTs ||
+                (it.contabilizado && backupTimestampsById.get(it.id)) ||
+                null;
+              return {
+                ...it,
+                lastCheckedAt: resolvedTs,
+                ultimoControl: resolvedTs,
+              };
+            })
+          : [];
+        existingByRubro.set(r.id, items);
+      }
     });
   }
 
@@ -265,7 +295,8 @@ export async function loadAllData(overrideConfig = null) {
         );
         const parsed = await parseAppsScriptResponse(res);
         if (parsed.ok && parsed.data) {
-          const normalized = normalizeLoadedSnapshot(parsed.data);
+          const localBackup = readLocalFallback();
+          const normalized = normalizeLoadedSnapshot(parsed.data, localBackup);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
           return { data: normalized, source: 'sheets', ok: true };
         }
@@ -374,12 +405,30 @@ export async function syncStateSnapshot(snapshot, meta = { entity: 'all', action
     }
 
     try {
+      // Garantizar que cada ítem de inventario incluya explícitamente `lastCheckedAt` y `ultimoControl`
+      const preparedSnapshot = {
+        ...snapshot,
+        inventory: Array.isArray(snapshot?.inventory)
+          ? snapshot.inventory.map((rubro) => ({
+              ...rubro,
+              items: (rubro.items || []).map((it) => {
+                const ts = it.lastCheckedAt || it.ultimoControl || it.lastControlAt || null;
+                return {
+                  ...it,
+                  lastCheckedAt: ts,
+                  ultimoControl: ts,
+                };
+              }),
+            }))
+          : [],
+      };
+
       const bodyPayload = {
         action: 'syncSnapshot',
         token: cfg.sheetsApiToken || '',
         meta,
         timestamp: new Date().toISOString(),
-        payload: snapshot,
+        payload: preparedSnapshot,
       };
 
       // CRÍTICO: text/plain;charset=utf-8 evita el preflight CORS OPTIONS en Google Apps Script

@@ -163,12 +163,20 @@ export function formatTimeAgo(isoString) {
 }
 
 /**
- * Formatea una fecha ISO de control de inventario como { date: "14/12/2026", time: "02:55" }.
+ * Formatea una fecha ISO (o DD/MM/AAAA manual) de control de inventario como { date: "14/12/2026", time: "02:55" }.
  */
-export function formatControlTimestamp(isoString) {
-  if (!isoString) return null;
+export function formatControlTimestamp(rawValue) {
+  if (!rawValue) return null;
+  const clean = String(rawValue).trim();
+  if (!clean) return null;
+
+  // Soporte por si alguien escribió manualmente "19/12/2026" en Google Sheets
+  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(clean)) {
+    return { date: clean, time: '' };
+  }
+
   try {
-    const d = new Date(isoString);
+    const d = new Date(clean);
     if (Number.isNaN(d.getTime())) return null;
     const date = d.toLocaleDateString('es-AR', {
       day: '2-digit',

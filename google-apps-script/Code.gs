@@ -126,7 +126,9 @@ function onOpen() {
 }
 
 /**
- * Crea automáticamente las 8 pestañas con encabezados formateados si aún no existen.
+ * Crea automáticamente las 8 pestañas con encabezados formateados si aún no existen,
+ * y agrega automáticamente cualquier columna nueva (ej. `ultimoControl` en INVENTARIO)
+ * si la hoja ya existía de una versión anterior.
  */
 function initAllSheets() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -144,6 +146,24 @@ function initAllSheets() {
         .setBackground('#0f172a')
         .setFontColor('#ffffff');
       sheet.setFrozenRows(1);
+    } else {
+      // Si la pestaña ya existía pero le faltan columnas nuevas (ej. ultimoControl), agregarlas al encabezado
+      var currentLastCol = Math.max(1, sheet.getLastColumn());
+      var existingHeaders = sheet.getRange(1, 1, 1, currentLastCol).getValues()[0].map(function (h) {
+        return String(h || '').trim();
+      });
+      var missingHeaders = headers.filter(function (h) {
+        return existingHeaders.indexOf(h) === -1;
+      });
+      if (missingHeaders.length > 0) {
+        var startCol = existingHeaders.length + 1;
+        var addRange = sheet.getRange(1, startCol, 1, missingHeaders.length);
+        addRange.setValues([missingHeaders]);
+        addRange
+          .setFontWeight('bold')
+          .setBackground('#0f172a')
+          .setFontColor('#ffffff');
+      }
     }
   });
 }
@@ -247,6 +267,14 @@ function formatCellAsIsoDate(val) {
   return String(val).trim();
 }
 
+function formatCellAsIsoTimestamp(val) {
+  if (!val) return '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    return val.toISOString();
+  }
+  return String(val).trim();
+}
+
 function toBool(val) {
   if (typeof val === 'boolean') return val;
   var s = String(val || '').trim().toLowerCase();
@@ -274,9 +302,14 @@ function readSheetObjects(sheetName) {
   var sheet = ss.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() <= 1) return [];
 
-  var headers = SHEETS_DEF[sheetName];
+  var lastCol = Math.max(sheet.getLastColumn(), SHEETS_DEF[sheetName].length);
+  var actualHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h, idx) {
+    var clean = String(h || '').trim();
+    return clean || SHEETS_DEF[sheetName][idx] || ('col_' + idx);
+  });
+
   var numRows = sheet.getLastRow() - 1;
-  var values = sheet.getRange(2, 1, numRows, headers.length).getValues();
+  var values = sheet.getRange(2, 1, numRows, actualHeaders.length).getValues();
   var out = [];
 
   for (var i = 0; i < values.length; i++) {
@@ -288,8 +321,8 @@ function readSheetObjects(sheetName) {
     if (!hasAny) continue;
 
     var obj = {};
-    for (var j = 0; j < headers.length; j++) {
-      obj[headers[j]] = row[j];
+    for (var j = 0; j < actualHeaders.length; j++) {
+      obj[actualHeaders[j]] = row[j];
     }
     out.push(obj);
   }
@@ -441,6 +474,8 @@ function readFullSnapshot() {
   readSheetObjects('INVENTARIO').forEach(function (it) {
     var rubroId = toStr(it.rubroId);
     if (!invByRubro[rubroId]) invByRubro[rubroId] = [];
+    var checkedTs =
+      formatCellAsIsoTimestamp(it.ultimoControl || it.lastCheckedAt || it.lastControlAt) || null;
     invByRubro[rubroId].push({
       id: toStr(it.id),
       codigo: toStr(it.codigo),
@@ -448,7 +483,8 @@ function readFullSnapshot() {
       cantidad: toNum(it.cantidad),
       sistema: toStr(it.sistema),
       contabilizado: toBool(it.contabilizado),
-      lastCheckedAt: toStr(it.ultimoControl) || null,
+      lastCheckedAt: checkedTs,
+      ultimoControl: checkedTs,
     });
   });
 
@@ -599,6 +635,7 @@ function writeFullSnapshot(data) {
   var invRows = [];
   (data.inventory || []).forEach(function (rubro) {
     (rubro.items || []).forEach(function (it) {
+      var ts = it.lastCheckedAt || it.ultimoControl || it.lastControlAt || '';
       invRows.push([
         toStr(rubro.id),
         toStr(rubro.nombre),
@@ -608,7 +645,7 @@ function writeFullSnapshot(data) {
         toNum(it.cantidad),
         toStr(it.sistema),
         Boolean(it.contabilizado),
-        asText(it.lastCheckedAt || ''),
+        asText(ts),
       ]);
     });
   });

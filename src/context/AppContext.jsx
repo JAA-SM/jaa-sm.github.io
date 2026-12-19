@@ -1014,10 +1014,12 @@ export function AppProvider({ children }) {
                   items: rubro.items.map((item) => {
                     if (item.id !== itemId) return item;
                     const nextChecked = !item.contabilizado;
+                    const ts = nextChecked ? now : null;
                     return {
                       ...item,
                       contabilizado: nextChecked,
-                      lastCheckedAt: nextChecked ? now : null,
+                      lastCheckedAt: ts,
+                      ultimoControl: ts,
                     };
                   }),
                 }
@@ -1047,7 +1049,8 @@ export function AppProvider({ children }) {
                       ? {
                           ...item,
                           cantidad: parsed,
-                          lastCheckedAt: item.contabilizado ? now : item.lastCheckedAt || null,
+                          lastCheckedAt: now,
+                          ultimoControl: now,
                         }
                       : item
                   ),
@@ -1082,7 +1085,8 @@ export function AppProvider({ children }) {
                       ? {
                           ...item,
                           sistema: nextVal,
-                          lastCheckedAt: item.contabilizado ? now : item.lastCheckedAt || null,
+                          lastCheckedAt: now,
+                          ultimoControl: now,
                         }
                       : item
                   ),
@@ -1099,6 +1103,7 @@ export function AppProvider({ children }) {
     (rubroId, newItem) => {
       const now = new Date().toISOString();
       const isCounted = Boolean(newItem.contabilizado);
+      const ts = isCounted ? now : null;
       commitData(
         (prev) => ({
           ...prev,
@@ -1120,7 +1125,8 @@ export function AppProvider({ children }) {
                         rubro.items[0]?.sistema ||
                         'CONTROL',
                       contabilizado: isCounted,
-                      lastCheckedAt: isCounted ? now : null,
+                      lastCheckedAt: ts,
+                      ultimoControl: ts,
                     },
                     ...rubro.items,
                   ],
