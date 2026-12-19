@@ -1101,6 +1101,27 @@ export function AppProvider({ children }) {
 
   const addInventoryItem = useCallback(
     (rubroId, newItem) => {
+      const normalizeCode = (c) => String(c || '').replace(/\s+/g, '').trim().toUpperCase();
+      const targetCodeNorm = normalizeCode(newItem.codigo);
+      if (!targetCodeNorm) {
+        return { ok: false, error: 'Ingresá un código de producto válido.' };
+      }
+
+      // Validar duplicados en todo el inventario (mismo rubro u otro rubro)
+      for (const rubro of dataRef.current.inventory || []) {
+        const dup = (rubro.items || []).find(
+          (it) => normalizeCode(it.codigo) === targetCodeNorm
+        );
+        if (dup) {
+          const msg =
+            rubro.id === rubroId
+              ? `El código ${dup.codigo} ya está cargado en este rubro.`
+              : `El código ${dup.codigo} ya está cargado en el rubro ${rubro.nombre}.`;
+          pushToast(msg, 'warning');
+          return { ok: false, error: msg };
+        }
+      }
+
       const now = new Date().toISOString();
       const isCounted = Boolean(newItem.contabilizado);
       const ts = isCounted ? now : null;
@@ -1135,7 +1156,31 @@ export function AppProvider({ children }) {
         }),
         { entity: 'inventario', action: 'add_item', rubroId }
       );
-      pushToast(`Ítem "${newItem.codigo}" agregado al rubro.`, 'success');
+      pushToast(`Ítem "${newItem.codigo.trim().toUpperCase()}" agregado al rubro.`, 'success');
+      return { ok: true };
+    },
+    [commitData, pushToast]
+  );
+
+  const deleteInventoryItem = useCallback(
+    (rubroId, itemId) => {
+      const now = new Date().toISOString();
+      commitData(
+        (prev) => ({
+          ...prev,
+          inventoryLastUpdated: now,
+          inventory: prev.inventory.map((rubro) =>
+            rubro.id !== rubroId
+              ? rubro
+              : {
+                  ...rubro,
+                  items: rubro.items.filter((item) => item.id !== itemId),
+                }
+          ),
+        }),
+        { entity: 'inventario', action: 'delete_item', rubroId, itemId }
+      );
+      pushToast('Ítem eliminado del inventario.', 'info');
     },
     [commitData, pushToast]
   );
@@ -1280,6 +1325,7 @@ export function AppProvider({ children }) {
     updateInventoryQty,
     updateInventorySistema,
     addInventoryItem,
+    deleteInventoryItem,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

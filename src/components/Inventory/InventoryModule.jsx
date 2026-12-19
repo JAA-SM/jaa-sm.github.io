@@ -10,6 +10,8 @@ import {
   Plus,
   X,
   CalendarClock,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import {
@@ -66,12 +68,15 @@ export default function InventoryModule() {
     updateInventoryQty,
     updateInventorySistema,
     addInventoryItem,
+    deleteInventoryItem,
   } = useApp();
 
   const [selectedRubroId, setSelectedRubroId] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'counted'
   const [showAddForm, setShowAddForm] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [itemToDelete, setItemToDelete] = useState(null); // { rubroId, item }
   const [newItem, setNewItem] = useState({
     codigo: '',
     producto: '',
@@ -119,9 +124,20 @@ export default function InventoryModule() {
   const handleCreateItem = (e) => {
     e.preventDefault();
     if (isReader || !activeRubro || !newItem.codigo.trim() || !newItem.producto.trim()) return;
-    addInventoryItem(activeRubro.id, newItem);
+    setAddError('');
+    const result = addInventoryItem(activeRubro.id, newItem);
+    if (result && result.ok === false) {
+      setAddError(result.error || 'Este código ya existe en el inventario.');
+      return;
+    }
     setNewItem({ codigo: '', producto: '', cantidad: '0', contabilizado: false });
     setShowAddForm(false);
+  };
+
+  const handleConfirmDeleteItem = () => {
+    if (!itemToDelete || isReader) return;
+    deleteInventoryItem(itemToDelete.rubroId, itemToDelete.item.id);
+    setItemToDelete(null);
   };
 
   return (
@@ -378,7 +394,10 @@ export default function InventoryModule() {
               {!isReader && (
                 <button
                   type="button"
-                  onClick={() => setShowAddForm((v) => !v)}
+                  onClick={() => {
+                    setShowAddForm((v) => !v);
+                    setAddError('');
+                  }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 cursor-pointer"
                 >
                   {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -390,67 +409,80 @@ export default function InventoryModule() {
             {!isReader && showAddForm && (
               <form
                 onSubmit={handleCreateItem}
-                className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0F19] border border-emerald-500/30 items-end"
+                className="space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B0F19] border border-emerald-500/30"
               >
-                <div className="md:col-span-3">
-                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Código * (Catálogo)
-                  </label>
-                  <CatalogAutocomplete
-                    value={newItem.codigo}
-                    onChange={(val) => setNewItem((n) => ({ ...n, codigo: val }))}
-                    onSelectItem={(item) =>
-                      setNewItem((n) => ({
-                        ...n,
-                        codigo: item.code,
-                        producto: item.description,
-                      }))
-                    }
-                    showCodePrimary={true}
-                    placeholder="Buscar código o desc..."
-                    inputClassName="w-full px-3 py-2 rounded-lg text-xs tabular-nums bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div className="md:col-span-5">
-                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Producto *
-                  </label>
-                  <CatalogAutocomplete
-                    value={newItem.producto}
-                    onChange={(val) => setNewItem((n) => ({ ...n, producto: val }))}
-                    onSelectItem={(item) =>
-                      setNewItem((n) => ({
-                        ...n,
-                        codigo: item.code,
-                        producto: item.description,
-                      }))
-                    }
-                    showCodePrimary={false}
-                    placeholder="Descripción del producto"
-                    inputClassName="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Cantidad
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={newItem.cantidad}
-                    onChange={(e) =>
-                      setNewItem((n) => ({ ...n, cantidad: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-lg text-xs tabular-nums bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <button
-                    type="submit"
-                    className="w-full py-2 px-3 rounded-lg text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 cursor-pointer"
-                  >
-                    Guardar
-                  </button>
+                {addError && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>{addError}</span>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-3">
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Código * (Catálogo)
+                    </label>
+                    <CatalogAutocomplete
+                      value={newItem.codigo}
+                      onChange={(val) => {
+                        setNewItem((n) => ({ ...n, codigo: val }));
+                        if (addError) setAddError('');
+                      }}
+                      onSelectItem={(item) => {
+                        setNewItem((n) => ({
+                          ...n,
+                          codigo: item.code,
+                          producto: item.description,
+                        }));
+                        if (addError) setAddError('');
+                      }}
+                      showCodePrimary={true}
+                      placeholder="Buscar código o desc..."
+                      inputClassName="w-full px-3 py-2 rounded-lg text-xs tabular-nums bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="md:col-span-5">
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Producto *
+                    </label>
+                    <CatalogAutocomplete
+                      value={newItem.producto}
+                      onChange={(val) => setNewItem((n) => ({ ...n, producto: val }))}
+                      onSelectItem={(item) => {
+                        setNewItem((n) => ({
+                          ...n,
+                          codigo: item.code,
+                          producto: item.description,
+                        }));
+                        if (addError) setAddError('');
+                      }}
+                      showCodePrimary={false}
+                      placeholder="Descripción del producto"
+                      inputClassName="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                      Cantidad
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={newItem.cantidad}
+                      onChange={(e) =>
+                        setNewItem((n) => ({ ...n, cantidad: e.target.value }))
+                      }
+                      className="w-full px-3 py-2 rounded-lg text-xs tabular-nums bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <button
+                      type="submit"
+                      className="w-full py-2 px-3 rounded-lg text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 cursor-pointer"
+                    >
+                      Guardar
+                    </button>
+                  </div>
                 </div>
               </form>
             )}
@@ -503,6 +535,7 @@ export default function InventoryModule() {
                     <th className="px-4 py-3">Sistema</th>
                     <th className="px-4 py-3">Último control</th>
                     <th className="px-4 py-3 text-center">Contabilizado</th>
+                    {!isReader && <th className="px-4 py-3 text-right w-12"></th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -604,12 +637,26 @@ export default function InventoryModule() {
                             </label>
                           )}
                         </td>
+                        {!isReader && (
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setItemToDelete({ rubroId: activeRubro.id, item })
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                              title="Eliminar ítem"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
                   {activeRubroItems.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-12 text-center">
+                      <td colSpan={isReader ? 6 : 7} className="px-6 py-12 text-center">
                         <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">
                           {activeRubro.items.length === 0
                             ? 'No hay registros cargados todavía'
@@ -625,6 +672,55 @@ export default function InventoryModule() {
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación para eliminar ítem de inventario (solo Admin) */}
+      {!isReader && itemToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#161E2E] border border-slate-200 dark:border-slate-700 shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-500 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  ¿Eliminar este ítem del inventario?
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Código:{' '}
+                  <strong className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {itemToDelete.item.codigo}
+                  </strong>
+                  <br />
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
+                    {itemToDelete.item.producto}
+                  </span>
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Esta acción eliminará la fila del inventario y actualizará los porcentajes y Google Sheets automáticamente.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setItemToDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteItem}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-500 hover:bg-rose-600 shadow-md shadow-rose-500/20 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Eliminar ítem
+              </button>
             </div>
           </div>
         </div>
